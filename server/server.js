@@ -400,81 +400,6 @@ app.get("/api/sub-lists/:subListId/items", async (req, res) => {
 
 
 // ============================================
-// GET DIRECT ITEMS FOR RAJU (legacy, unused by the app)
-// ============================================
-
-app.get("/api/categories/:categoryId/items", async (req, res) => {
-  try {
-    const { categoryId } = req.params;
-
-    const categoryResult = await pool.query(
-      `
-      SELECT category_name
-      FROM categories
-      WHERE category_id = $1
-      `,
-      [categoryId]
-    );
-
-    if (categoryResult.rows.length === 0) {
-      return res.status(404).json({
-        message: "Category not found",
-      });
-    }
-
-    const categoryName = categoryResult.rows[0].category_name;
-
-    // Direct task access is only intended for Raju
-    if (categoryName !== "Raju") {
-      return res.status(400).json({
-        message: "This category uses sub-lists.",
-      });
-    }
-
-    const start = Date.now();
-
-    const result = await pool.query(
-      `
-      SELECT
-        i.item_id,
-        i.category_id,
-        c.category_name,
-        i.sub_list_id,
-        i.item_name,
-        i.quantity,
-        i.priority,
-        i.note,
-        i.is_completed,
-        i.created_at
-      FROM items i
-      JOIN categories c
-        ON i.category_id = c.category_id
-      WHERE i.category_id = $1
-        AND i.sub_list_id IS NULL
-      ORDER BY i.created_at DESC
-      `,
-      [categoryId]
-    );
-
-    const duration = Date.now() - start;
-
-    console.log(
-      `GET /api/categories/${categoryId}/items → ${duration} ms`
-    );
-
-    res.json(result.rows);
-  } catch (error) {
-    console.error("Error fetching category items:", error);
-
-    res.status(500).json({
-      message: "Failed to fetch category tasks",
-      error: error.message,
-    });
-  }
-});
-
-
-// ============================================
 // ADD NEW ITEM / TASK
 // ============================================
 
@@ -505,6 +430,12 @@ app.post("/api/items", async (req, res) => {
       });
     }
 
+    if (!sub_list_id) {
+      return res.status(400).json({
+        message: "Sub-list is required",
+      });
+    }
+
     // Quantity is optional. Missing values are saved as an empty string.
     const cleanQuantity =
       quantity === undefined || quantity === null
@@ -531,52 +462,25 @@ app.post("/api/items", async (req, res) => {
       });
     }
 
-    const category = categoryResult.rows[0];
-
 
     // ----------------------------------------
-    // RAJU
+    // CHECK SUB-LIST BELONGS TO CATEGORY
     // ----------------------------------------
 
-    if (category.category_name === "Raju") {
-      // Raju should NOT have a sub-list
+    const subListResult = await pool.query(
+      `
+      SELECT sub_list_id
+      FROM sub_lists
+      WHERE sub_list_id = $1
+        AND category_id = $2
+      `,
+      [sub_list_id, category_id]
+    );
 
-      if (sub_list_id) {
-        return res.status(400).json({
-          message: "Raju does not use sub-lists",
-        });
-      }
-    }
-
-
-    // ----------------------------------------
-    // OTHER CATEGORIES
-    // ----------------------------------------
-
-    if (category.category_name !== "Raju") {
-      // All other categories must use a sub-list
-
-      if (!sub_list_id) {
-        return res.status(400).json({
-          message: "Sub-list is required for this category",
-        });
-      }
-
-      const subListResult = await pool.query(
-        `
-        SELECT sub_list_id
-        FROM sub_lists
-        WHERE sub_list_id = $1
-          AND category_id = $2
-        `,
-        [sub_list_id, category_id]
-      );
-
-      if (subListResult.rows.length === 0) {
-        return res.status(400).json({
-          message: "Invalid sub-list for this category",
-        });
-      }
+    if (subListResult.rows.length === 0) {
+      return res.status(400).json({
+        message: "Invalid sub-list for this category",
+      });
     }
 
 
@@ -602,7 +506,7 @@ app.post("/api/items", async (req, res) => {
       `,
       [
         category_id,
-        sub_list_id || null,
+        sub_list_id,
         item_name.trim(),
         cleanQuantity,
         priority || "Normal",
@@ -748,68 +652,6 @@ app.delete("/api/sub-lists/:subListId/items", async (req, res) => {
 
     res.status(500).json({
       message: "Failed to clear sub-list tasks",
-      error: error.message,
-    });
-  }
-});
-
-
-// ============================================
-// CLEAR ALL RAJU TASKS (legacy, unused by the app)
-// ============================================
-
-app.delete("/api/categories/:categoryId/items", async (req, res) => {
-  try {
-    const { categoryId } = req.params;
-
-    const categoryResult = await pool.query(
-      `
-      SELECT category_name
-      FROM categories
-      WHERE category_id = $1
-      `,
-      [categoryId]
-    );
-
-    if (categoryResult.rows.length === 0) {
-      return res.status(404).json({
-        message: "Category not found",
-      });
-    }
-
-    if (categoryResult.rows[0].category_name !== "Raju") {
-      return res.status(400).json({
-        message: "Use the sub-list endpoint for this category.",
-      });
-    }
-
-    const start = Date.now();
-
-    const result = await pool.query(
-      `
-      DELETE FROM items
-      WHERE category_id = $1
-        AND sub_list_id IS NULL
-      RETURNING *
-      `,
-      [categoryId]
-    );
-
-    const duration = Date.now() - start;
-
-    console.log(
-      `DELETE /api/categories/${categoryId}/items → ${duration} ms`
-    );
-
-    res.json({
-      message: "All Raju tasks cleared successfully",
-      deletedCount: result.rowCount,
-    });
-  } catch (error) {
-    console.error("Error clearing category tasks:", error);
-
-    res.status(500).json({
-      message: "Failed to clear category tasks",
       error: error.message,
     });
   }
