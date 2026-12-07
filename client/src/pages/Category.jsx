@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 
+import vinayakImg from "../assets/vinayak.svg";
+import rajuImg from "../assets/raju.svg";
+import dmartImg from "../assets/dmart.svg";
+import othersImg from "../assets/others.svg";
+import ahmedabadImg from "../assets/ahmedabad.svg";
+import suratImg from "../assets/surat.svg";
+
 function Category() {
   const { name } = useParams();
 
@@ -21,10 +28,17 @@ function Category() {
     Surat: 6,
   };
 
-  const categoryId = categoryIds[name];
+  const categoryImages = {
+    Vinayak: vinayakImg,
+    Raju: rajuImg,
+    "D-Mart": dmartImg,
+    Others: othersImg,
+    Ahmedabad: ahmedabadImg,
+    Surat: suratImg,
+  };
 
-  // Raju does not use sub-lists
-  const isRaju = name === "Raju";
+  const categoryId = categoryIds[name];
+  const categoryImage = categoryImages[name];
 
   // -----------------------------------------
   // SUB-LIST STATE
@@ -57,7 +71,7 @@ function Category() {
   // LOAD SUB-LISTS
   // -----------------------------------------
   useEffect(() => {
-    if (isRaju || !categoryId) {
+    if (!categoryId) {
       return;
     }
 
@@ -88,57 +102,13 @@ function Category() {
     };
 
     fetchSubLists();
-  }, [API_URL, categoryId, isRaju]);
-
-  // -----------------------------------------
-  // LOAD RAJU TASKS
-  // -----------------------------------------
-  useEffect(() => {
-    if (!isRaju || !categoryId) {
-      return;
-    }
-
-    const fetchRajuTasks = async () => {
-      try {
-        setLoading(true);
-        setError("");
-
-        const response = await fetch(
-          `${API_URL}/api/categories/${categoryId}/items`
-        );
-
-        if (!response.ok) {
-          throw new Error(
-            `Failed to fetch tasks. Server returned ${response.status}`
-          );
-        }
-
-        const data = await response.json();
-
-        const formattedTasks = data.map((item) => ({
-          id: item.item_id,
-          name: item.item_name,
-          quantity: item.quantity,
-          completed: item.is_completed,
-        }));
-
-        setTasks(formattedTasks);
-      } catch (error) {
-        console.error("Error fetching Raju tasks:", error);
-        setError("Could not load tasks. Please refresh the page.");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchRajuTasks();
-  }, [API_URL, categoryId, isRaju]);
+  }, [API_URL, categoryId]);
 
   // -----------------------------------------
   // LOAD TASKS FOR SELECTED SUB-LIST
   // -----------------------------------------
   useEffect(() => {
-    if (isRaju || !selectedSubList) {
+    if (!selectedSubList) {
       return;
     }
 
@@ -176,7 +146,7 @@ function Category() {
     };
 
     fetchSubListTasks();
-  }, [API_URL, selectedSubList, isRaju]);
+  }, [API_URL, selectedSubList]);
 
   // -----------------------------------------
   // ADD NEW SUB-LIST
@@ -393,11 +363,8 @@ function Category() {
         item_name: newTask.trim(),
         quantity: quantity.trim(),
         priority: "Normal",
+        sub_list_id: selectedSubList.sub_list_id,
       };
-
-      if (!isRaju) {
-        body.sub_list_id = selectedSubList.sub_list_id;
-      }
 
       const response = await fetch(`${API_URL}/api/items`, {
         method: "POST",
@@ -427,19 +394,16 @@ function Category() {
 
       setTasks((currentTasks) => [task, ...currentTasks]);
 
-      // Update task count for sub-list
-      if (!isRaju) {
-        setSubLists((currentLists) =>
-          currentLists.map((list) =>
-            list.sub_list_id === selectedSubList.sub_list_id
-              ? {
-                  ...list,
-                  task_count: Number(list.task_count || 0) + 1,
-                }
-              : list
-          )
-        );
-      }
+      setSubLists((currentLists) =>
+        currentLists.map((list) =>
+          list.sub_list_id === selectedSubList.sub_list_id
+            ? {
+                ...list,
+                task_count: Number(list.task_count || 0) + 1,
+              }
+            : list
+        )
+      );
 
       setNewTask("");
       setQuantity("");
@@ -514,21 +478,19 @@ function Category() {
         currentTasks.filter((task) => task.id !== taskId)
       );
 
-      if (!isRaju) {
-        setSubLists((currentLists) =>
-          currentLists.map((list) =>
-            list.sub_list_id === selectedSubList.sub_list_id
-              ? {
-                  ...list,
-                  task_count: Math.max(
-                    0,
-                    Number(list.task_count || 0) - 1
-                  ),
-                }
-              : list
-          )
-        );
-      }
+      setSubLists((currentLists) =>
+        currentLists.map((list) =>
+          list.sub_list_id === selectedSubList.sub_list_id
+            ? {
+                ...list,
+                task_count: Math.max(
+                  0,
+                  Number(list.task_count || 0) - 1
+                ),
+              }
+            : list
+        )
+      );
     } catch (error) {
       console.error("Error deleting task:", error);
       setError("Could not delete task. Please try again.");
@@ -536,19 +498,15 @@ function Category() {
   };
 
   // -----------------------------------------
-  // CLEAR ALL TASKS
+  // CLEAR ALL TASKS IN THE SELECTED LIST
   // -----------------------------------------
   const handleClearAll = async () => {
     if (tasks.length === 0) {
       return;
     }
 
-    const locationName = isRaju
-      ? name
-      : selectedSubList?.sub_list_name;
-
     const confirmed = window.confirm(
-      `Are you sure you want to delete all ${tasks.length} tasks from ${locationName}?`
+      `Are you sure you want to delete all ${tasks.length} tasks from ${selectedSubList.sub_list_name}?`
     );
 
     if (!confirmed) {
@@ -558,17 +516,12 @@ function Category() {
     try {
       setError("");
 
-      let url;
-
-      if (isRaju) {
-        url = `${API_URL}/api/categories/${categoryId}/items`;
-      } else {
-        url = `${API_URL}/api/sub-lists/${selectedSubList.sub_list_id}/items`;
-      }
-
-      const response = await fetch(url, {
-        method: "DELETE",
-      });
+      const response = await fetch(
+        `${API_URL}/api/sub-lists/${selectedSubList.sub_list_id}/items`,
+        {
+          method: "DELETE",
+        }
+      );
 
       if (!response.ok) {
         throw new Error(
@@ -578,18 +531,16 @@ function Category() {
 
       setTasks([]);
 
-      if (!isRaju) {
-        setSubLists((currentLists) =>
-          currentLists.map((list) =>
-            list.sub_list_id === selectedSubList.sub_list_id
-              ? {
-                  ...list,
-                  task_count: 0,
-                }
-              : list
-          )
-        );
-      }
+      setSubLists((currentLists) =>
+        currentLists.map((list) =>
+          list.sub_list_id === selectedSubList.sub_list_id
+            ? {
+                ...list,
+                task_count: 0,
+              }
+            : list
+        )
+      );
     } catch (error) {
       console.error("Error clearing tasks:", error);
       setError("Could not clear tasks. Please try again.");
@@ -608,45 +559,48 @@ function Category() {
           </Link>
 
           <h1>Invalid Category</h1>
-          <p>
-            Please return to Listify and select a valid category.
-          </p>
+          <p>Please return to Listify and select a valid category.</p>
         </div>
       </div>
     );
   }
 
   // -----------------------------------------
-  // SUB-LIST VIEW
+  // LIST VIEW (choose a sub-list)
   // -----------------------------------------
-  if (!isRaju && !selectedSubList) {
+  if (!selectedSubList) {
+    const listCount = subLists.length;
+
     return (
       <div className="category-page">
-        <div className="category-header">
+        <div className="cat-hero">
           <Link to="/" className="back-button">
-            ← Back to Listify
+            ← Back to Home
           </Link>
 
-          <h1>{name}</h1>
+          <div className="cat-hero-main">
+            {categoryImage && (
+              <div className="cat-hero-icon">
+                <img src={categoryImage} alt="" />
+              </div>
+            )}
 
-          <p>
-            Choose a list to manage your tasks ✨
-          </p>
+            <div>
+              <h1>{name}</h1>
+              <p>Choose a list to manage your tasks ✨</p>
+            </div>
+          </div>
         </div>
 
         <div className="task-section">
           <div className="task-title-row">
             <div>
-              <h2>My Lists</h2>
+              <h2>Your Lists</h2>
 
               <p>
                 {loading
                   ? "Loading lists..."
-                  : `${subLists.length} ${
-                      subLists.length === 1
-                        ? "list"
-                        : "lists"
-                    }`}
+                  : `${listCount} ${listCount === 1 ? "list" : "lists"}`}
               </p>
             </div>
 
@@ -662,27 +616,17 @@ function Category() {
             </button>
           </div>
 
-          {error && (
-            <div className="task-error">
-              {error}
-            </div>
-          )}
+          {error && <div className="task-error">{error}</div>}
 
-          {loading && (
-            <div className="loading-tasks">
-              Loading lists...
-            </div>
-          )}
+          {loading && <div className="loading-tasks">Loading lists...</div>}
 
-          {!loading && subLists.length === 0 && (
+          {!loading && listCount === 0 && (
             <div className="empty-tasks">
               <div className="empty-icon">📋</div>
 
               <h3>No lists yet</h3>
 
-              <p>
-                Create your first list for {name}.
-              </p>
+              <p>Create your first list for {name}.</p>
 
               <button
                 className="empty-add-button"
@@ -697,106 +641,94 @@ function Category() {
             </div>
           )}
 
-          {!loading && subLists.length > 0 && (
+          {!loading && listCount > 0 && (
             <div className="sub-list-container">
-              {subLists.map((list) => (
-                <div
-                  key={list.sub_list_id}
-                  className="sub-list-card"
-                >
-                  {editingListId === list.sub_list_id ? (
-                    <div className="edit-list-row">
-                      <input
-                        type="text"
-                        value={editingListName}
-                        onChange={(e) =>
-                          setEditingListName(e.target.value)
-                        }
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            handleEditList(list.sub_list_id);
+              {subLists.map((list) => {
+                const taskCount = Number(list.task_count || 0);
+
+                return (
+                  <div key={list.sub_list_id} className="sub-list-card">
+                    {editingListId === list.sub_list_id ? (
+                      <div className="edit-list-row">
+                        <input
+                          type="text"
+                          value={editingListName}
+                          onChange={(e) =>
+                            setEditingListName(e.target.value)
                           }
-                        }}
-                        autoFocus
-                      />
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              handleEditList(list.sub_list_id);
+                            }
+                          }}
+                          autoFocus
+                        />
 
-                      <button
-                        className="save-list-btn"
-                        onClick={() =>
-                          handleEditList(list.sub_list_id)
-                        }
-                      >
-                        Save
-                      </button>
-
-                      <button
-                        className="cancel-list-btn"
-                        onClick={() => {
-                          setEditingListId(null);
-                          setEditingListName("");
-                        }}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <button
-                        className="sub-list-main"
-                        onClick={() => openSubList(list)}
-                      >
-                        <span className="sub-list-icon">
-                          📋
-                        </span>
-
-                        <span className="sub-list-info">
-                          <strong>
-                            {list.sub_list_name}
-                          </strong>
-
-                          <small>
-                            {Number(list.task_count || 0)}{" "}
-                            {Number(list.task_count || 0) === 1
-                              ? "task"
-                              : "tasks"}
-                          </small>
-                        </span>
-
-                        <span className="sub-list-arrow">
-                          →
-                        </span>
-                      </button>
-
-                      <div className="sub-list-actions">
                         <button
-                          type="button"
-                          onClick={() =>
-                            startEditingList(list)
-                          }
-                          title="Edit list"
+                          className="save-list-btn"
+                          onClick={() => handleEditList(list.sub_list_id)}
                         >
-                          ✏️
+                          Save
                         </button>
 
                         <button
-                          type="button"
-                          onClick={() =>
-                            handleDeleteList(list)
-                          }
-                          title="Delete list"
+                          className="cancel-list-btn"
+                          onClick={() => {
+                            setEditingListId(null);
+                            setEditingListName("");
+                          }}
                         >
-                          🗑️
+                          Cancel
                         </button>
                       </div>
-                    </>
-                  )}
-                </div>
-              ))}
+                    ) : (
+                      <>
+                        <button
+                          className="sub-list-main"
+                          onClick={() => openSubList(list)}
+                        >
+                          <span className="sub-list-icon">📋</span>
+
+                          <span className="sub-list-info">
+                            <strong>{list.sub_list_name}</strong>
+
+                            <small>
+                              {taskCount}{" "}
+                              {taskCount === 1 ? "task" : "tasks"}
+                            </small>
+                          </span>
+
+                          <span className="sub-list-arrow">→</span>
+                        </button>
+
+                        <div className="sub-list-actions">
+                          <button
+                            type="button"
+                            onClick={() => startEditingList(list)}
+                            title="Edit list"
+                            aria-label={`Edit ${list.sub_list_name}`}
+                          >
+                            ✏️
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteList(list)}
+                            title="Delete list"
+                            aria-label={`Delete ${list.sub_list_name}`}
+                          >
+                            🗑️
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
 
-        {/* ADD LIST MODAL */}
         {showListModal && (
           <div className="modal-overlay">
             <div className="task-modal">
@@ -811,18 +743,14 @@ function Category() {
 
               <h2>Add New List</h2>
 
-              <p>
-                Create a new list inside {name}.
-              </p>
+              <p>Create a new list inside {name}.</p>
 
               <input
                 className="task-input"
                 type="text"
                 placeholder="List name"
                 value={newListName}
-                onChange={(e) =>
-                  setNewListName(e.target.value)
-                }
+                onChange={(e) => setNewListName(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     handleAddList();
@@ -839,10 +767,7 @@ function Category() {
                   Cancel
                 </button>
 
-                <button
-                  className="modal-add-button"
-                  onClick={handleAddList}
-                >
+                <button className="modal-add-button" onClick={handleAddList}>
                   Add List
                 </button>
               </div>
@@ -854,53 +779,43 @@ function Category() {
   }
 
   // -----------------------------------------
-  // TASK VIEW
+  // TASK VIEW (tasks inside a selected list)
   // -----------------------------------------
-  const currentTitle = isRaju
-    ? name
-    : selectedSubList.sub_list_name;
+  const taskCountText = loading
+    ? "Loading tasks..."
+    : tasks.length === 0
+    ? "No tasks added yet"
+    : `${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`;
 
   return (
     <div className="category-page">
-      <div className="category-header">
-        {isRaju ? (
-          <Link to="/" className="back-button">
-            ← Back to Listify
-          </Link>
-        ) : (
-          <button
-            className="back-button back-button-link"
-            onClick={backToLists}
-          >
-            ← Back to {name}
-          </button>
-        )}
+      <div className="cat-hero">
+        <button
+          className="back-button back-button-link"
+          onClick={backToLists}
+        >
+          ← Back to {name}
+        </button>
 
-        <h1>{currentTitle}</h1>
+        <div className="cat-hero-main">
+          {categoryImage && (
+            <div className="cat-hero-icon">
+              <img src={categoryImage} alt="" />
+            </div>
+          )}
 
-        <p>
-          {isRaju
-            ? "Keep track of everything you need ✨"
-            : `${name} • ${currentTitle}`}
-        </p>
+          <div>
+            <h1>{selectedSubList.sub_list_name}</h1>
+            <p>{name} • Tick things off as you go ✨</p>
+          </div>
+        </div>
       </div>
 
       <div className="task-section">
         <div className="task-title-row">
           <div>
             <h2>My Tasks</h2>
-
-            <p>
-              {loading
-                ? "Loading tasks..."
-                : tasks.length === 0
-                ? "No tasks added yet"
-                : `${tasks.length} ${
-                    tasks.length === 1
-                      ? "task"
-                      : "tasks"
-                  }`}
-            </p>
+            <p>{taskCountText}</p>
           </div>
 
           <button
@@ -912,17 +827,9 @@ function Category() {
           </button>
         </div>
 
-        {error && (
-          <div className="task-error">
-            {error}
-          </div>
-        )}
+        {error && <div className="task-error">{error}</div>}
 
-        {loading && (
-          <div className="loading-tasks">
-            Loading tasks...
-          </div>
-        )}
+        {loading && <div className="loading-tasks">Loading tasks...</div>}
 
         {!loading && tasks.length === 0 && (
           <div className="empty-tasks">
@@ -930,14 +837,9 @@ function Category() {
 
             <h3>No tasks yet</h3>
 
-            <p>
-              Add something you need to remember.
-            </p>
+            <p>Add something you need to remember.</p>
 
-            <button
-              className="empty-add-button"
-              onClick={openTaskModal}
-            >
+            <button className="empty-add-button" onClick={openTaskModal}>
               + Add Task
             </button>
           </div>
@@ -948,39 +850,30 @@ function Category() {
             {tasks.map((task) => (
               <div
                 key={task.id}
-                className={`task-item ${
-                  task.completed
-                    ? "completed-task"
-                    : ""
-                }`}
+                className={`task-item ${task.completed ? "completed-task" : ""}`}
               >
-                <div className="task-left">
+                <label className="task-left">
                   <input
                     type="checkbox"
                     className="task-checkbox"
                     checked={task.completed}
-                    onChange={() =>
-                      handleToggleTask(task.id)
-                    }
+                    onChange={() => handleToggleTask(task.id)}
                   />
 
-                  <div className="task-content">
-                    <span className="task-name">
-                      {task.name}
-                    </span>
+                  <span className="task-content">
+                    <span className="task-name">{task.name}</span>
 
                     <span className="task-quantity">
-                      Qty: {task.quantity}
+                      <span className="task-quantity-label">Qty</span>
+                      {task.quantity}
                     </span>
-                  </div>
-                </div>
+                  </span>
+                </label>
 
                 <button
                   type="button"
                   className="delete-btn"
-                  onClick={() =>
-                    handleDeleteTask(task.id)
-                  }
+                  onClick={() => handleDeleteTask(task.id)}
                   title="Delete task"
                   aria-label={`Delete ${task.name}`}
                 >
@@ -999,10 +892,9 @@ function Category() {
         </button>
       </div>
 
-      {/* ADD TASK MODAL */}
       {showTaskModal && (
         <div className="modal-overlay">
-          <div className="task-modal">
+          <div className="task-modal task-modal-pastel">
             <button
               className="modal-close"
               onClick={() => setShowTaskModal(false)}
@@ -1014,54 +906,44 @@ function Category() {
 
             <h2>Add New Task</h2>
 
-            <p>
-              Add a task and its quantity.
-            </p>
+            <p>Add a task and its quantity.</p>
 
-            {error && (
-              <div className="task-error">
-                {error}
-              </div>
-            )}
+            {error && <div className="task-error">{error}</div>}
 
-            <input
-              className="task-input"
-              type="text"
-              placeholder="What do you need?"
-              value={newTask}
-              onChange={(e) =>
-                setNewTask(e.target.value)
-              }
-              autoFocus
-            />
+            <label className="modal-label">
+              Task
+              <input
+                className="task-input"
+                type="text"
+                placeholder="What do you need?"
+                value={newTask}
+                onChange={(e) => setNewTask(e.target.value)}
+                autoFocus
+              />
+            </label>
 
-            <input
-              className="task-input quantity-input"
-              type="text"
-              placeholder="Quantity *"
-              value={quantity}
-              onChange={(e) =>
-                setQuantity(e.target.value)
-              }
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  handleAddTask();
-                }
-              }}
-            />
+            <label className="modal-label">
+              Quantity <span className="required-star">*</span>
+              <input
+                className="task-input quantity-input"
+                type="text"
+                placeholder="e.g. 2 kg, 1 packet"
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    handleAddTask();
+                  }
+                }}
+              />
+            </label>
 
             <div className="modal-buttons">
-              <button
-                className="cancel-button"
-                onClick={() => setShowTaskModal(false)}
-              >
+              <button className="cancel-button" onClick={() => setShowTaskModal(false)}>
                 Cancel
               </button>
 
-              <button
-                className="modal-add-button"
-                onClick={handleAddTask}
-              >
+              <button className="modal-add-button" onClick={handleAddTask}>
                 Add Task
               </button>
             </div>

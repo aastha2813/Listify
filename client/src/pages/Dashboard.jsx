@@ -37,7 +37,7 @@ function Dashboard() {
         <span className="footer-family-icon">👨‍👩‍👧‍👦</span>
 
         <span>
-          Keeping track of what matters — for our home.
+          Keeping track of what matters for our home.
         </span>
 
         <span className="footer-heart">♡</span>
