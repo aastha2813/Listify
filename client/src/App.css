@@ -2533,3 +2533,9 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+.modal-optional {
+  color: #a39cab;
+  font-size: 13px;
+  font-weight: 500;
+}

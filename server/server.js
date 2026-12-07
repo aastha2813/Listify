@@ -400,7 +400,7 @@ app.get("/api/sub-lists/:subListId/items", async (req, res) => {
 
 
 // ============================================
-// GET DIRECT ITEMS FOR RAJU
+// GET DIRECT ITEMS FOR RAJU (legacy, unused by the app)
 // ============================================
 
 app.get("/api/categories/:categoryId/items", async (req, res) => {
@@ -505,16 +505,11 @@ app.post("/api/items", async (req, res) => {
       });
     }
 
-    // QUANTITY IS REQUIRED
-    if (
-      quantity === undefined ||
-      quantity === null ||
-      String(quantity).trim() === ""
-    ) {
-      return res.status(400).json({
-        message: "Quantity is required",
-      });
-    }
+    // Quantity is optional. Missing values are saved as an empty string.
+    const cleanQuantity =
+      quantity === undefined || quantity === null
+        ? ""
+        : String(quantity).trim();
 
 
     // ----------------------------------------
@@ -609,7 +604,7 @@ app.post("/api/items", async (req, res) => {
         category_id,
         sub_list_id || null,
         item_name.trim(),
-        String(quantity).trim(),
+        cleanQuantity,
         priority || "Normal",
         note || null,
       ]
@@ -760,7 +755,7 @@ app.delete("/api/sub-lists/:subListId/items", async (req, res) => {
 
 
 // ============================================
-// CLEAR ALL RAJU TASKS
+// CLEAR ALL RAJU TASKS (legacy, unused by the app)
 // ============================================
 
 app.delete("/api/categories/:categoryId/items", async (req, res) => {

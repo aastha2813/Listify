@@ -342,16 +342,11 @@ function Category() {
   };
 
   // -----------------------------------------
-  // ADD NEW TASK
+  // ADD NEW TASK (quantity is optional)
   // -----------------------------------------
   const handleAddTask = async () => {
     if (newTask.trim() === "") {
       setError("Please enter a task name.");
-      return;
-    }
-
-    if (quantity.trim() === "") {
-      setError("Quantity is required.");
       return;
     }
 
@@ -863,10 +858,12 @@ function Category() {
                   <span className="task-content">
                     <span className="task-name">{task.name}</span>
 
-                    <span className="task-quantity">
-                      <span className="task-quantity-label">Qty</span>
-                      {task.quantity}
-                    </span>
+                    {task.quantity && (
+                      <span className="task-quantity">
+                        <span className="task-quantity-label">Qty</span>
+                        {task.quantity}
+                      </span>
+                    )}
                   </span>
                 </label>
 
@@ -906,7 +903,7 @@ function Category() {
 
             <h2>Add New Task</h2>
 
-            <p>Add a task and its quantity.</p>
+            <p>Add a task. Quantity is optional.</p>
 
             {error && <div className="task-error">{error}</div>}
 
@@ -923,7 +920,7 @@ function Category() {
             </label>
 
             <label className="modal-label">
-              Quantity <span className="required-star">*</span>
+              Quantity <span className="modal-optional">(optional)</span>
               <input
                 className="task-input quantity-input"
                 type="text"
