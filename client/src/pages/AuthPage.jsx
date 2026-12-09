@@ -13,17 +13,22 @@ function AuthPage() {
 
   const isSignup = mode === "signup";
 
+  const switchMode = (newMode) => {
+    setMode(newMode);
+    setError("");
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
-    if (!username.trim() || !password) {
-      setError("Please fill in all fields.");
+    if (!isSignup && !familyCode.trim()) {
+      setError("Please enter your family code.");
       return;
     }
 
-    if (isSignup && !familyCode.trim()) {
-      setError("Please enter your family code.");
+    if (!username.trim() || !password) {
+      setError("Please fill in all fields.");
       return;
     }
 
@@ -31,9 +36,9 @@ function AuthPage() {
       setSubmitting(true);
 
       if (isSignup) {
-        await signup(familyCode.trim(), username.trim(), password);
+        await signup(username.trim(), password);
       } else {
-        await login(username.trim(), password);
+        await login(familyCode.trim(), username.trim(), password);
       }
       // On success, App.jsx switches to the dashboard automatically
     } catch (err) {
@@ -56,10 +61,7 @@ function AuthPage() {
           <button
             type="button"
             className={!isSignup ? "auth-tab active" : "auth-tab"}
-            onClick={() => {
-              setMode("login");
-              setError("");
-            }}
+            onClick={() => switchMode("login")}
           >
             Log in
           </button>
@@ -67,23 +69,20 @@ function AuthPage() {
           <button
             type="button"
             className={isSignup ? "auth-tab active" : "auth-tab"}
-            onClick={() => {
-              setMode("signup");
-              setError("");
-            }}
+            onClick={() => switchMode("signup")}
           >
             Sign up
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="auth-form">
-          {isSignup && (
+          {!isSignup && (
             <label className="auth-label">
               Family code
               <input
                 className="auth-input"
                 type="text"
-                placeholder="Ask your family for the code"
+                placeholder="e.g. 69D50C43"
                 value={familyCode}
                 onChange={(e) => setFamilyCode(e.target.value)}
                 autoCapitalize="characters"
@@ -116,13 +115,16 @@ function AuthPage() {
             />
           </label>
 
+          {isSignup && (
+            <p className="auth-hint">
+              A new family will be created for you, with its own family code
+              shown on the home page.
+            </p>
+          )}
+
           {error && <div className="auth-error">{error}</div>}
 
-          <button
-            type="submit"
-            className="auth-submit"
-            disabled={submitting}
-          >
+          <button type="submit" className="auth-submit" disabled={submitting}>
             {submitting
               ? "Please wait..."
               : isSignup

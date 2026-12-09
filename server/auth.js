@@ -1,4 +1,5 @@
 const express = require("express");
+const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
@@ -45,15 +46,15 @@ function createAuthRouter(pool) {
   const router = express.Router();
 
   // ----------------------------------------
-  // SIGN UP: family code + username + password
+  // SIGN UP: username + password, creates a NEW family with its own code
   // ----------------------------------------
   router.post("/signup", async (req, res) => {
     try {
-      const { family_code, username, password } = req.body;
+      const { username, password } = req.body;
 
-      if (!family_code || !username || !password) {
+      if (!username || !password) {
         return res.status(400).json({
-          message: "Family code, username and password are required",
+          message: "Username and password are required",
         });
       }
 
@@ -72,19 +73,6 @@ function createAuthRouter(pool) {
         });
       }
 
-      const familyResult = await pool.query(
-        `SELECT family_id FROM families WHERE family_code = $1`,
-        [String(family_code).trim().toUpperCase()]
-      );
-
-      if (familyResult.rows.length === 0) {
-        return res.status(404).json({
-          message: "Family code not found",
-        });
-      }
-
-      const familyId = familyResult.rows[0].family_id;
-
       const existing = await pool.query(
         `SELECT 1 FROM users WHERE username = $1`,
         [cleanUsername]
@@ -96,6 +84,19 @@ function createAuthRouter(pool) {
         });
       }
 
+      // Random 8-character family code, for example 3FA91C0B
+      const familyCode = crypto.randomBytes(4).toString("hex").toUpperCase();
+
+      const familyResult = await pool.query(
+        `
+        INSERT INTO families (family_name, family_code)
+        VALUES ($1, $2)
+        RETURNING family_id, family_code
+        `,
+        [`${cleanUsername}'s Family`, familyCode]
+      );
+
+      const family = familyResult.rows[0];
       const passwordHash = await bcrypt.hash(String(password), 10);
 
       const result = await pool.query(
@@ -104,10 +105,13 @@ function createAuthRouter(pool) {
         VALUES ($1, $2, $3)
         RETURNING user_id, family_id, username
         `,
-        [familyId, cleanUsername, passwordHash]
+        [family.family_id, cleanUsername, passwordHash]
       );
 
-      const user = result.rows[0];
+      const user = {
+        ...result.rows[0],
+        family_code: family.family_code,
+      };
 
       res.status(201).json({
         token: makeToken(user),
@@ -124,30 +128,42 @@ function createAuthRouter(pool) {
   });
 
   // ----------------------------------------
-  // LOG IN: username + password
+  // LOG IN: family code + username + password
   // ----------------------------------------
   router.post("/login", async (req, res) => {
     try {
-      const { username, password } = req.body;
+      const { family_code, username, password } = req.body;
 
-      if (!username || !password) {
+      if (!family_code || !username || !password) {
         return res.status(400).json({
-          message: "Username and password are required",
+          message: "Family code, username and password are required",
         });
       }
 
       const result = await pool.query(
         `
-        SELECT user_id, family_id, username, password_hash
-        FROM users
-        WHERE username = $1
+        SELECT
+          u.user_id,
+          u.family_id,
+          u.username,
+          u.password_hash,
+          f.family_code
+        FROM users u
+        JOIN families f ON f.family_id = u.family_id
+        WHERE f.family_code = $1
+          AND u.username = $2
         `,
-        [String(username).trim().toLowerCase()]
+        [
+          String(family_code).trim().toUpperCase(),
+          String(username).trim().toLowerCase(),
+        ]
       );
 
-      // Same message whether the username or password is wrong
+      // Same message whether the code, username or password is wrong
       const invalid = () =>
-        res.status(401).json({ message: "Wrong username or password" });
+        res.status(401).json({
+          message: "Wrong family code, username or password",
+        });
 
       if (result.rows.length === 0) {
         return invalid();
@@ -167,6 +183,7 @@ function createAuthRouter(pool) {
         user_id: row.user_id,
         family_id: row.family_id,
         username: row.username,
+        family_code: row.family_code,
       };
 
       res.json({
