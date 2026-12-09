@@ -3,6 +3,8 @@ const cors = require("cors");
 const { Pool } = require("pg");
 require("dotenv").config();
 
+const { createAuthRouter } = require("./auth");
+
 const app = express();
 
 app.use(cors());
@@ -26,6 +28,13 @@ const pool = new Pool({
 pool.on("error", (error) => {
   console.error("Unexpected Neon pool error:", error);
 });
+
+
+// ============================================
+// AUTH ROUTES (sign up, log in, current user)
+// ============================================
+
+app.use("/api/auth", createAuthRouter(pool));
 
 
 // ============================================
