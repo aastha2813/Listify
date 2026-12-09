@@ -1,0 +1,138 @@
+import { useState } from "react";
+import { useAuth } from "../auth/AuthContext";
+
+function AuthPage() {
+  const { login, signup } = useAuth();
+
+  const [mode, setMode] = useState("login"); // "login" or "signup"
+  const [familyCode, setFamilyCode] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const isSignup = mode === "signup";
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+
+    if (!username.trim() || !password) {
+      setError("Please fill in all fields.");
+      return;
+    }
+
+    if (isSignup && !familyCode.trim()) {
+      setError("Please enter your family code.");
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+
+      if (isSignup) {
+        await signup(familyCode.trim(), username.trim(), password);
+      } else {
+        await login(username.trim(), password);
+      }
+      // On success, App.jsx switches to the dashboard automatically
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="auth-page">
+      <div className="auth-card">
+        <div className="auth-brand">
+          <span className="brand-icon">🏠</span>
+          <h1>Listify</h1>
+          <p>Family To-Do Lists</p>
+        </div>
+
+        <div className="auth-tabs">
+          <button
+            type="button"
+            className={!isSignup ? "auth-tab active" : "auth-tab"}
+            onClick={() => {
+              setMode("login");
+              setError("");
+            }}
+          >
+            Log in
+          </button>
+
+          <button
+            type="button"
+            className={isSignup ? "auth-tab active" : "auth-tab"}
+            onClick={() => {
+              setMode("signup");
+              setError("");
+            }}
+          >
+            Sign up
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="auth-form">
+          {isSignup && (
+            <label className="auth-label">
+              Family code
+              <input
+                className="auth-input"
+                type="text"
+                placeholder="Ask your family for the code"
+                value={familyCode}
+                onChange={(e) => setFamilyCode(e.target.value)}
+                autoCapitalize="characters"
+              />
+            </label>
+          )}
+
+          <label className="auth-label">
+            Username
+            <input
+              className="auth-input"
+              type="text"
+              placeholder="e.g. aastha"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoCapitalize="none"
+              autoComplete="username"
+            />
+          </label>
+
+          <label className="auth-label">
+            Password
+            <input
+              className="auth-input"
+              type="password"
+              placeholder="At least 6 characters"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete={isSignup ? "new-password" : "current-password"}
+            />
+          </label>
+
+          {error && <div className="auth-error">{error}</div>}
+
+          <button
+            type="submit"
+            className="auth-submit"
+            disabled={submitting}
+          >
+            {submitting
+              ? "Please wait..."
+              : isSignup
+              ? "Create account"
+              : "Log in"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default AuthPage;
