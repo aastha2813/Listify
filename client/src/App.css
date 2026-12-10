@@ -2998,3 +2998,14 @@
     font-size: 17px;
   }
 }
+
+/* Task count in the bottom-left corner of each venue card */
+.venue-card-count {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  margin-top: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #8a8098;
+}
