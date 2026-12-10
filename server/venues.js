@@ -8,7 +8,7 @@ function createVenueRouter(pool) {
   router.use(requireAuth);
 
   // ----------------------------------------
-  // GET VENUES FOR THE LOGGED-IN FAMILY (with total task count)
+  // GET VENUES FOR THE LOGGED-IN FAMILY (task_count = pending tasks only)
   // ----------------------------------------
   router.get("/", async (req, res) => {
     try {
@@ -21,6 +21,7 @@ function createVenueRouter(pool) {
         FROM categories c
         LEFT JOIN items i
           ON i.category_id = c.category_id
+          AND i.is_completed = false
         WHERE c.family_id = $1
         GROUP BY c.category_id, c.category_name
         ORDER BY c.category_id ASC
