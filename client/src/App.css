@@ -3009,3 +3009,27 @@
   font-weight: 600;
   color: #8a8098;
 }
+
+/* Task count as a small circle in the top-right corner */
+.venue-card-count {
+  display: none;
+}
+
+.venue-card-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #5e4d78;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(80, 70, 90, 0.12);
+}
