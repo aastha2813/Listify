@@ -4,6 +4,7 @@ const { Pool } = require("pg");
 require("dotenv").config();
 
 const { createAuthRouter } = require("./auth");
+const { createVenueRouter } = require("./venues");
 
 const app = express();
 
@@ -31,10 +32,11 @@ pool.on("error", (error) => {
 
 
 // ============================================
-// AUTH ROUTES (sign up, log in, current user)
+// AUTH AND VENUE ROUTES
 // ============================================
 
 app.use("/api/auth", createAuthRouter(pool));
+app.use("/api/venues", createVenueRouter(pool));
 
 
 // ============================================
@@ -423,10 +425,6 @@ app.post("/api/items", async (req, res) => {
       note,
     } = req.body;
 
-    // ----------------------------------------
-    // REQUIRED FIELDS
-    // ----------------------------------------
-
     if (!category_id) {
       return res.status(400).json({
         message: "Category is required",
@@ -451,11 +449,7 @@ app.post("/api/items", async (req, res) => {
         ? ""
         : String(quantity).trim();
 
-
-    // ----------------------------------------
-    // CHECK CATEGORY
-    // ----------------------------------------
-
+    // Check category exists
     const categoryResult = await pool.query(
       `
       SELECT category_id, category_name
@@ -471,11 +465,7 @@ app.post("/api/items", async (req, res) => {
       });
     }
 
-
-    // ----------------------------------------
-    // CHECK SUB-LIST BELONGS TO CATEGORY
-    // ----------------------------------------
-
+    // Check sub-list belongs to category
     const subListResult = await pool.query(
       `
       SELECT sub_list_id
@@ -491,11 +481,6 @@ app.post("/api/items", async (req, res) => {
         message: "Invalid sub-list for this category",
       });
     }
-
-
-    // ----------------------------------------
-    // INSERT TASK
-    // ----------------------------------------
 
     const start = Date.now();
 
@@ -561,9 +546,7 @@ app.patch("/api/items/:id/toggle", async (req, res) => {
 
     const duration = Date.now() - start;
 
-    console.log(
-      `PATCH /api/items/${id}/toggle → ${duration} ms`
-    );
+    console.log(`PATCH /api/items/${id}/toggle → ${duration} ms`);
 
     if (result.rows.length === 0) {
       return res.status(404).json({
@@ -683,9 +666,7 @@ app.listen(PORT, "0.0.0.0", async () => {
 
     const duration = Date.now() - start;
 
-    console.log(
-      `Neon connection warmed up in ${duration} ms`
-    );
+    console.log(`Neon connection warmed up in ${duration} ms`);
 
     console.log("Database connection ready ✅");
   } catch (error) {
