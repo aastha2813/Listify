@@ -109,7 +109,7 @@ app.get("/api/categories", async (req, res) => {
 
 
 // ============================================
-// GET SUB-LISTS FOR A CATEGORY
+// GET SUB-LISTS FOR A CATEGORY (task_count = pending tasks only)
 // ============================================
 
 app.get("/api/categories/:categoryId/sub-lists", async (req, res) => {
@@ -129,6 +129,7 @@ app.get("/api/categories/:categoryId/sub-lists", async (req, res) => {
       FROM sub_lists s
       LEFT JOIN items i
         ON i.sub_list_id = s.sub_list_id
+        AND i.is_completed = false
       WHERE s.category_id = $1
       GROUP BY
         s.sub_list_id,
