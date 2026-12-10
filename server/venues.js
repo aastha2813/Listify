@@ -8,16 +8,22 @@ function createVenueRouter(pool) {
   router.use(requireAuth);
 
   // ----------------------------------------
-  // GET VENUES FOR THE LOGGED-IN FAMILY
+  // GET VENUES FOR THE LOGGED-IN FAMILY (with total task count)
   // ----------------------------------------
   router.get("/", async (req, res) => {
     try {
       const result = await pool.query(
         `
-        SELECT category_id, category_name
-        FROM categories
-        WHERE family_id = $1
-        ORDER BY category_id ASC
+        SELECT
+          c.category_id,
+          c.category_name,
+          COUNT(i.item_id)::INTEGER AS task_count
+        FROM categories c
+        LEFT JOIN items i
+          ON i.category_id = c.category_id
+        WHERE c.family_id = $1
+        GROUP BY c.category_id, c.category_name
+        ORDER BY c.category_id ASC
         `,
         [req.user.family_id]
       );
@@ -56,7 +62,7 @@ function createVenueRouter(pool) {
         [name, req.user.family_id]
       );
 
-      res.status(201).json(result.rows[0]);
+      res.status(201).json({ ...result.rows[0], task_count: 0 });
     } catch (error) {
       console.error("Error creating venue:", error);
       res.status(500).json({ message: "Failed to create venue" });
