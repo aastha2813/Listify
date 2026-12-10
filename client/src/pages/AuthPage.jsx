@@ -6,7 +6,7 @@ function AuthPage() {
 
   const [mode, setMode] = useState("login"); // "login" or "signup"
   const [familyCode, setFamilyCode] = useState("");
-  const [username, setUsername] = useState("");
+  const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -22,23 +22,19 @@ function AuthPage() {
     e.preventDefault();
     setError("");
 
-    if (!isSignup && !familyCode.trim()) {
-      setError("Please enter your family code.");
-      return;
-    }
-
-    if (!username.trim() || !password) {
-      setError("Please fill in all fields.");
-      return;
-    }
-
     try {
       setSubmitting(true);
 
       if (isSignup) {
-        await signup(username.trim(), password);
+        if (!name.trim() || !password) {
+          throw new Error("Please enter a username and password.");
+        }
+        await signup(name.trim(), password);
       } else {
-        await login(familyCode.trim(), username.trim(), password);
+        if (!familyCode.trim() || !name.trim()) {
+          throw new Error("Please enter the family code and your name.");
+        }
+        await login(familyCode.trim(), name.trim());
       }
       // On success, App.jsx switches to the dashboard automatically
     } catch (err) {
@@ -91,29 +87,31 @@ function AuthPage() {
           )}
 
           <label className="auth-label">
-            Username
+            {isSignup ? "Username" : "Your name"}
             <input
               className="auth-input"
               type="text"
-              placeholder="e.g. aastha"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              placeholder={isSignup ? "e.g. aastha" : "e.g. Mummy"}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
               autoCapitalize="none"
               autoComplete="username"
             />
           </label>
 
-          <label className="auth-label">
-            Password
-            <input
-              className="auth-input"
-              type="password"
-              placeholder="At least 6 characters"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete={isSignup ? "new-password" : "current-password"}
-            />
-          </label>
+          {isSignup && (
+            <label className="auth-label">
+              Password
+              <input
+                className="auth-input"
+                type="password"
+                placeholder="At least 6 characters"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="new-password"
+              />
+            </label>
+          )}
 
           {isSignup && (
             <p className="auth-hint">

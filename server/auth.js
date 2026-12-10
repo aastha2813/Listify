@@ -15,6 +15,7 @@ function makeToken(user) {
       user_id: user.user_id,
       family_id: user.family_id,
       username: user.username,
+      family_code: user.family_code,
     },
     process.env.JWT_SECRET,
     { expiresIn: "30d" }
@@ -84,7 +85,6 @@ function createAuthRouter(pool) {
         });
       }
 
-      // Random 8-character family code, for example 3FA91C0B
       const familyCode = crypto.randomBytes(4).toString("hex").toUpperCase();
 
       const familyResult = await pool.query(
@@ -128,62 +128,43 @@ function createAuthRouter(pool) {
   });
 
   // ----------------------------------------
-  // LOG IN: family code + username + password
+  // LOG IN: family code + name (no password)
   // ----------------------------------------
   router.post("/login", async (req, res) => {
     try {
-      const { family_code, username, password } = req.body;
+      const familyCode = String(req.body.family_code || "").trim().toUpperCase();
+      const name = String(req.body.name || "").trim();
 
-      if (!family_code || !username || !password) {
+      if (!familyCode || !name) {
         return res.status(400).json({
-          message: "Family code, username and password are required",
+          message: "Family code and your name are required",
         });
       }
 
-      const result = await pool.query(
-        `
-        SELECT
-          u.user_id,
-          u.family_id,
-          u.username,
-          u.password_hash,
-          f.family_code
-        FROM users u
-        JOIN families f ON f.family_id = u.family_id
-        WHERE f.family_code = $1
-          AND u.username = $2
-        `,
-        [
-          String(family_code).trim().toUpperCase(),
-          String(username).trim().toLowerCase(),
-        ]
-      );
-
-      // Same message whether the code, username or password is wrong
-      const invalid = () =>
-        res.status(401).json({
-          message: "Wrong family code, username or password",
+      if (name.length > 30) {
+        return res.status(400).json({
+          message: "Name must be 30 characters or fewer",
         });
-
-      if (result.rows.length === 0) {
-        return invalid();
       }
 
-      const row = result.rows[0];
-      const passwordOk = await bcrypt.compare(
-        String(password),
-        row.password_hash
+      const familyResult = await pool.query(
+        `SELECT family_id, family_code FROM families WHERE family_code = $1`,
+        [familyCode]
       );
 
-      if (!passwordOk) {
-        return invalid();
+      if (familyResult.rows.length === 0) {
+        return res.status(401).json({
+          message: "Wrong family code",
+        });
       }
+
+      const family = familyResult.rows[0];
 
       const user = {
-        user_id: row.user_id,
-        family_id: row.family_id,
-        username: row.username,
-        family_code: row.family_code,
+        user_id: null,
+        family_id: family.family_id,
+        username: name,
+        family_code: family.family_code,
       };
 
       res.json({

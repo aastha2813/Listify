@@ -45,15 +45,12 @@ export function AuthProvider({ children }) {
     setUser(data.user);
   };
 
-  const login = async (familyCode, username, password) => {
+  // Log in with family code + name (no password)
+  const login = async (familyCode, name) => {
     const response = await fetch(`${API_URL}/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        family_code: familyCode,
-        username,
-        password,
-      }),
+      body: JSON.stringify({ family_code: familyCode, name }),
     });
 
     const data = await response.json().catch(() => ({}));
@@ -65,6 +62,7 @@ export function AuthProvider({ children }) {
     saveSession(data);
   };
 
+  // Sign up with username + password, creates a new family
   const signup = async (username, password) => {
     const response = await fetch(`${API_URL}/api/auth/signup`, {
       method: "POST",
