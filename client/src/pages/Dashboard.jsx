@@ -84,7 +84,6 @@ function Dashboard() {
 
   return (
     <div className="home">
-      {/* Top bar: brand on the left, user and logout on the right */}
       <header className="home-top">
         <div className="home-brand">
           <span className="home-brand-icon">🏠</span>
@@ -116,6 +115,7 @@ function Dashboard() {
               key={venue.category_id}
               id={venue.category_id}
               name={venue.category_name}
+              taskCount={venue.task_count}
             />
           ))}
 
