@@ -555,6 +555,12 @@ function Category() {
   if (!selectedSubList) {
     const listCount = subLists.length;
 
+    // Total tasks across every list in this venue
+    const totalTasks = subLists.reduce(
+      (sum, list) => sum + Number(list.task_count || 0),
+      0
+    );
+
     return (
       <div className="category-page">
         <div className="cat-hero">
@@ -565,7 +571,10 @@ function Category() {
           <div className="cat-hero-main">
             <div>
               <h1>{venueName}</h1>
-              <p>Choose a list to manage your tasks ✨</p>
+              <p>
+                {totalTasks} {totalTasks === 1 ? "task" : "tasks"} in total
+                across {listCount} {listCount === 1 ? "list" : "lists"} ✨
+              </p>
             </div>
           </div>
         </div>
