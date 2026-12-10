@@ -1,44 +1,23 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 
-import vinayakImg from "../assets/vinayak.svg";
-import rajuImg from "../assets/raju.svg";
-import dmartImg from "../assets/dmart.svg";
-import othersImg from "../assets/others.svg";
-import ahmedabadImg from "../assets/ahmedabad.svg";
-import suratImg from "../assets/surat.svg";
-
 function Category() {
-  const { name } = useParams();
+  // The venue's database ID comes from the URL, e.g. /category/3
+  const { id: categoryId } = useParams();
 
-  // -----------------------------------------
-  // BACKEND API URL
-  // -----------------------------------------
   const API_URL = import.meta.env.VITE_API_URL;
 
-  // -----------------------------------------
-  // CATEGORY NAME → DATABASE ID
-  // -----------------------------------------
-  const categoryIds = {
-    Vinayak: 1,
-    Raju: 2,
-    "D-Mart": 3,
-    Others: 4,
-    Ahmedabad: 5,
-    Surat: 6,
-  };
+  const authHeaders = () => ({
+    Authorization: `Bearer ${localStorage.getItem("listify_token")}`,
+    "Content-Type": "application/json",
+  });
 
-  const categoryImages = {
-    Vinayak: vinayakImg,
-    Raju: rajuImg,
-    "D-Mart": dmartImg,
-    Others: othersImg,
-    Ahmedabad: ahmedabadImg,
-    Surat: suratImg,
-  };
-
-  const categoryId = categoryIds[name];
-  const categoryImage = categoryImages[name];
+  // -----------------------------------------
+  // VENUE (name loaded from the server)
+  // -----------------------------------------
+  const [venueName, setVenueName] = useState("");
+  const [venueLoaded, setVenueLoaded] = useState(false);
+  const [venueFound, setVenueFound] = useState(true);
 
   // -----------------------------------------
   // SUB-LIST STATE
@@ -68,6 +47,38 @@ function Category() {
   const [showListModal, setShowListModal] = useState(false);
 
   // -----------------------------------------
+  // LOAD VENUE NAME
+  // -----------------------------------------
+  useEffect(() => {
+    const loadVenue = async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/venues`, {
+          headers: authHeaders(),
+        });
+
+        if (!response.ok) {
+          throw new Error("Could not load venue");
+        }
+
+        const venues = await response.json();
+        const found = venues.find(
+          (venue) => String(venue.category_id) === String(categoryId)
+        );
+
+        setVenueFound(Boolean(found));
+        setVenueName(found ? found.category_name : "");
+      } catch (err) {
+        console.error("Error loading venue:", err);
+        setVenueFound(false);
+      } finally {
+        setVenueLoaded(true);
+      }
+    };
+
+    loadVenue();
+  }, [API_URL, categoryId]);
+
+  // -----------------------------------------
   // LOAD SUB-LISTS
   // -----------------------------------------
   useEffect(() => {
@@ -81,7 +92,8 @@ function Category() {
         setError("");
 
         const response = await fetch(
-          `${API_URL}/api/categories/${categoryId}/sub-lists`
+          `${API_URL}/api/categories/${categoryId}/sub-lists`,
+          { headers: authHeaders() }
         );
 
         if (!response.ok) {
@@ -118,7 +130,8 @@ function Category() {
         setError("");
 
         const response = await fetch(
-          `${API_URL}/api/sub-lists/${selectedSubList.sub_list_id}/items`
+          `${API_URL}/api/sub-lists/${selectedSubList.sub_list_id}/items`,
+          { headers: authHeaders() }
         );
 
         if (!response.ok) {
@@ -163,9 +176,7 @@ function Category() {
         `${API_URL}/api/categories/${categoryId}/sub-lists`,
         {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
+          headers: authHeaders(),
           body: JSON.stringify({
             sub_list_name: newListName.trim(),
           }),
@@ -220,18 +231,13 @@ function Category() {
     try {
       setError("");
 
-      const response = await fetch(
-        `${API_URL}/api/sub-lists/${listId}`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            sub_list_name: editingListName.trim(),
-          }),
-        }
-      );
+      const response = await fetch(`${API_URL}/api/sub-lists/${listId}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          sub_list_name: editingListName.trim(),
+        }),
+      });
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => null);
@@ -247,10 +253,7 @@ function Category() {
       setSubLists((currentLists) =>
         currentLists.map((list) =>
           list.sub_list_id === listId
-            ? {
-                ...list,
-                sub_list_name: updatedList.sub_list_name,
-              }
+            ? { ...list, sub_list_name: updatedList.sub_list_name }
             : list
         )
       );
@@ -291,6 +294,7 @@ function Category() {
         `${API_URL}/api/sub-lists/${list.sub_list_id}`,
         {
           method: "DELETE",
+          headers: authHeaders(),
         }
       );
 
@@ -302,8 +306,7 @@ function Category() {
 
       setSubLists((currentLists) =>
         currentLists.filter(
-          (currentList) =>
-            currentList.sub_list_id !== list.sub_list_id
+          (currentList) => currentList.sub_list_id !== list.sub_list_id
         )
       );
     } catch (error) {
@@ -315,16 +318,13 @@ function Category() {
   };
 
   // -----------------------------------------
-  // OPEN SUB-LIST
+  // OPEN / GO BACK
   // -----------------------------------------
   const openSubList = (list) => {
     setSelectedSubList(list);
     setTasks([]);
   };
 
-  // -----------------------------------------
-  // GO BACK TO SUB-LISTS
-  // -----------------------------------------
   const backToLists = () => {
     setSelectedSubList(null);
     setTasks([]);
@@ -363,9 +363,7 @@ function Category() {
 
       const response = await fetch(`${API_URL}/api/items`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: authHeaders(),
         body: JSON.stringify(body),
       });
 
@@ -392,10 +390,7 @@ function Category() {
       setSubLists((currentLists) =>
         currentLists.map((list) =>
           list.sub_list_id === selectedSubList.sub_list_id
-            ? {
-                ...list,
-                task_count: Number(list.task_count || 0) + 1,
-              }
+            ? { ...list, task_count: Number(list.task_count || 0) + 1 }
             : list
         )
       );
@@ -405,9 +400,7 @@ function Category() {
       setShowTaskModal(false);
     } catch (error) {
       console.error("Error adding task:", error);
-      setError(
-        error.message || "Could not add task. Please try again."
-      );
+      setError(error.message || "Could not add task. Please try again.");
     }
   };
 
@@ -418,12 +411,10 @@ function Category() {
     try {
       setError("");
 
-      const response = await fetch(
-        `${API_URL}/api/items/${taskId}/toggle`,
-        {
-          method: "PATCH",
-        }
-      );
+      const response = await fetch(`${API_URL}/api/items/${taskId}/toggle`, {
+        method: "PATCH",
+        headers: authHeaders(),
+      });
 
       if (!response.ok) {
         throw new Error(
@@ -436,10 +427,7 @@ function Category() {
       setTasks((currentTasks) =>
         currentTasks.map((task) =>
           task.id === taskId
-            ? {
-                ...task,
-                completed: updatedTask.is_completed,
-              }
+            ? { ...task, completed: updatedTask.is_completed }
             : task
         )
       );
@@ -456,12 +444,10 @@ function Category() {
     try {
       setError("");
 
-      const response = await fetch(
-        `${API_URL}/api/items/${taskId}`,
-        {
-          method: "DELETE",
-        }
-      );
+      const response = await fetch(`${API_URL}/api/items/${taskId}`, {
+        method: "DELETE",
+        headers: authHeaders(),
+      });
 
       if (!response.ok) {
         throw new Error(
@@ -478,10 +464,7 @@ function Category() {
           list.sub_list_id === selectedSubList.sub_list_id
             ? {
                 ...list,
-                task_count: Math.max(
-                  0,
-                  Number(list.task_count || 0) - 1
-                ),
+                task_count: Math.max(0, Number(list.task_count || 0) - 1),
               }
             : list
         )
@@ -515,6 +498,7 @@ function Category() {
         `${API_URL}/api/sub-lists/${selectedSubList.sub_list_id}/items`,
         {
           method: "DELETE",
+          headers: authHeaders(),
         }
       );
 
@@ -529,10 +513,7 @@ function Category() {
       setSubLists((currentLists) =>
         currentLists.map((list) =>
           list.sub_list_id === selectedSubList.sub_list_id
-            ? {
-                ...list,
-                task_count: 0,
-              }
+            ? { ...list, task_count: 0 }
             : list
         )
       );
@@ -543,18 +524,26 @@ function Category() {
   };
 
   // -----------------------------------------
-  // INVALID CATEGORY
+  // VENUE LOADING / NOT FOUND
   // -----------------------------------------
-  if (!categoryId) {
+  if (!venueLoaded) {
+    return (
+      <div className="category-page">
+        <div className="loading-tasks">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!venueFound) {
     return (
       <div className="category-page">
         <div className="category-header">
           <Link to="/" className="back-button">
-            ← Back to Listify
+            ← Back to Home
           </Link>
 
-          <h1>Invalid Category</h1>
-          <p>Please return to Listify and select a valid category.</p>
+          <h1>Venue not found</h1>
+          <p>This venue may have been deleted. Go back to Home and choose another.</p>
         </div>
       </div>
     );
@@ -574,14 +563,8 @@ function Category() {
           </Link>
 
           <div className="cat-hero-main">
-            {categoryImage && (
-              <div className="cat-hero-icon">
-                <img src={categoryImage} alt="" />
-              </div>
-            )}
-
             <div>
-              <h1>{name}</h1>
+              <h1>{venueName}</h1>
               <p>Choose a list to manage your tasks ✨</p>
             </div>
           </div>
@@ -621,7 +604,7 @@ function Category() {
 
               <h3>No lists yet</h3>
 
-              <p>Create your first list for {name}.</p>
+              <p>Create your first list for {venueName}.</p>
 
               <button
                 className="empty-add-button"
@@ -648,9 +631,7 @@ function Category() {
                         <input
                           type="text"
                           value={editingListName}
-                          onChange={(e) =>
-                            setEditingListName(e.target.value)
-                          }
+                          onChange={(e) => setEditingListName(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter") {
                               handleEditList(list.sub_list_id);
@@ -738,7 +719,7 @@ function Category() {
 
               <h2>Add New List</h2>
 
-              <p>Create a new list inside {name}.</p>
+              <p>Create a new list inside {venueName}.</p>
 
               <input
                 className="task-input"
@@ -785,23 +766,14 @@ function Category() {
   return (
     <div className="category-page">
       <div className="cat-hero">
-        <button
-          className="back-button back-button-link"
-          onClick={backToLists}
-        >
-          ← Back to {name}
+        <button className="back-button back-button-link" onClick={backToLists}>
+          ← Back to {venueName}
         </button>
 
         <div className="cat-hero-main">
-          {categoryImage && (
-            <div className="cat-hero-icon">
-              <img src={categoryImage} alt="" />
-            </div>
-          )}
-
           <div>
             <h1>{selectedSubList.sub_list_name}</h1>
-            <p>{name} • Tick things off as you go ✨</p>
+            <p>{venueName} • Tick things off as you go ✨</p>
           </div>
         </div>
       </div>
