@@ -568,6 +568,55 @@ app.patch("/api/items/:id/toggle", async (req, res) => {
 
 
 // ============================================
+// EDIT ONE TASK (name and quantity)
+// ============================================
+
+app.patch("/api/items/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { item_name, quantity } = req.body;
+
+    if (!item_name || String(item_name).trim() === "") {
+      return res.status(400).json({
+        message: "Task name is required",
+      });
+    }
+
+    const cleanQuantity =
+      quantity === undefined || quantity === null
+        ? ""
+        : String(quantity).trim();
+
+    const result = await pool.query(
+      `
+      UPDATE items
+      SET item_name = $1,
+          quantity = $2
+      WHERE item_id = $3
+      RETURNING *
+      `,
+      [String(item_name).trim(), cleanQuantity, id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        message: "Task not found",
+      });
+    }
+
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error("Error editing task:", error);
+
+    res.status(500).json({
+      message: "Failed to edit task",
+      error: error.message,
+    });
+  }
+});
+
+
+// ============================================
 // DELETE ONE TASK
 // ============================================
 
