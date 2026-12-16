@@ -37,6 +37,11 @@ function Category() {
   const [newTask, setNewTask] = useState("");
   const [quantity, setQuantity] = useState("");
 
+  // Task currently being edited (null when none)
+  const [editingTaskId, setEditingTaskId] = useState(null);
+  const [editingTaskName, setEditingTaskName] = useState("");
+  const [editingTaskQty, setEditingTaskQty] = useState("");
+
   // -----------------------------------------
   // UI STATE
   // -----------------------------------------
@@ -328,6 +333,7 @@ function Category() {
   const backToLists = () => {
     setSelectedSubList(null);
     setTasks([]);
+    setEditingTaskId(null);
     setError("");
   };
 
@@ -401,6 +407,70 @@ function Category() {
     } catch (error) {
       console.error("Error adding task:", error);
       setError(error.message || "Could not add task. Please try again.");
+    }
+  };
+
+  // -----------------------------------------
+  // START / CANCEL / SAVE TASK EDIT
+  // -----------------------------------------
+  const startEditingTask = (task) => {
+    setEditingTaskId(task.id);
+    setEditingTaskName(task.name);
+    setEditingTaskQty(task.quantity || "");
+    setError("");
+  };
+
+  const cancelEditingTask = () => {
+    setEditingTaskId(null);
+    setEditingTaskName("");
+    setEditingTaskQty("");
+  };
+
+  const handleSaveTask = async (taskId) => {
+    if (editingTaskName.trim() === "") {
+      setError("Task name cannot be empty.");
+      return;
+    }
+
+    try {
+      setError("");
+
+      const response = await fetch(`${API_URL}/api/items/${taskId}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          item_name: editingTaskName.trim(),
+          quantity: editingTaskQty.trim(),
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => null);
+
+        throw new Error(
+          errorData?.message ||
+            `Failed to edit task. Server returned ${response.status}`
+        );
+      }
+
+      const updated = await response.json();
+
+      setTasks((currentTasks) =>
+        currentTasks.map((task) =>
+          task.id === taskId
+            ? {
+                ...task,
+                name: updated.item_name,
+                quantity: updated.quantity,
+              }
+            : task
+        )
+      );
+
+      cancelEditingTask();
+    } catch (error) {
+      console.error("Error editing task:", error);
+      setError(error.message || "Could not edit task. Please try again.");
     }
   };
 
@@ -823,42 +893,97 @@ function Category() {
 
         {!loading && tasks.length > 0 && (
           <div className="task-list">
-            {tasks.map((task) => (
-              <div
-                key={task.id}
-                className={`task-item ${task.completed ? "completed-task" : ""}`}
-              >
-                <label className="task-left">
-                  <input
-                    type="checkbox"
-                    className="task-checkbox"
-                    checked={task.completed}
-                    onChange={() => handleToggleTask(task.id)}
-                  />
+            {tasks.map((task) =>
+              editingTaskId === task.id ? (
+                <div key={task.id} className="task-item task-item-editing">
+                  <div className="task-edit-fields">
+                    <input
+                      className="task-input"
+                      type="text"
+                      value={editingTaskName}
+                      onChange={(e) => setEditingTaskName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleSaveTask(task.id);
+                        if (e.key === "Escape") cancelEditingTask();
+                      }}
+                      autoFocus
+                    />
 
-                  <span className="task-content">
-                    <span className="task-name">{task.name}</span>
+                    <input
+                      className="task-input"
+                      type="text"
+                      placeholder="Quantity (optional)"
+                      value={editingTaskQty}
+                      onChange={(e) => setEditingTaskQty(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleSaveTask(task.id);
+                        if (e.key === "Escape") cancelEditingTask();
+                      }}
+                    />
+                  </div>
 
-                    {task.quantity && (
-                      <span className="task-quantity">
-                        <span className="task-quantity-label">Qty</span>
-                        {task.quantity}
-                      </span>
-                    )}
-                  </span>
-                </label>
+                  <div className="task-edit-buttons">
+                    <button
+                      className="save-list-btn"
+                      onClick={() => handleSaveTask(task.id)}
+                    >
+                      Save
+                    </button>
 
-                <button
-                  type="button"
-                  className="delete-btn"
-                  onClick={() => handleDeleteTask(task.id)}
-                  title="Delete task"
-                  aria-label={`Delete ${task.name}`}
+                    <button className="cancel-list-btn" onClick={cancelEditingTask}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  key={task.id}
+                  className={`task-item ${task.completed ? "completed-task" : ""}`}
                 >
-                  🗑️
-                </button>
-              </div>
-            ))}
+                  <label className="task-left">
+                    <input
+                      type="checkbox"
+                      className="task-checkbox"
+                      checked={task.completed}
+                      onChange={() => handleToggleTask(task.id)}
+                    />
+
+                    <span className="task-content">
+                      <span className="task-name">{task.name}</span>
+
+                      {task.quantity && (
+                        <span className="task-quantity">
+                          <span className="task-quantity-label">Qty</span>
+                          {task.quantity}
+                        </span>
+                      )}
+                    </span>
+                  </label>
+
+                  <div className="task-actions">
+                    <button
+                      type="button"
+                      className="edit-task-btn"
+                      onClick={() => startEditingTask(task)}
+                      title="Edit task"
+                      aria-label={`Edit ${task.name}`}
+                    >
+                      ✏️
+                    </button>
+
+                    <button
+                      type="button"
+                      className="delete-btn"
+                      onClick={() => handleDeleteTask(task.id)}
+                      title="Delete task"
+                      aria-label={`Delete ${task.name}`}
+                    >
+                      🗑️
+                    </button>
+                  </div>
+                </div>
+              )
+            )}
           </div>
         )}
 

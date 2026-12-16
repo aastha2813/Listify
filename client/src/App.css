@@ -3033,3 +3033,44 @@
   font-weight: 700;
   box-shadow: 0 3px 10px rgba(80, 70, 90, 0.12);
 }
+
+/* Task editing */
+.task-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.edit-task-btn {
+  border: none;
+  background: #eee6ff;
+  padding: 9px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 16px;
+  transition: 0.2s ease;
+}
+
+.edit-task-btn:hover {
+  background: #e0d2ff;
+  transform: scale(1.05);
+}
+
+.task-item-editing {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.task-edit-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.task-edit-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
